@@ -46,7 +46,7 @@ See the [HA documentation](https://developers.home-assistant.io/docs/auth_api/#l
 
 ### Display Theme
 
-Choose from the built-in themes (see [Display Themes](#display-themes--customization)) or point to a custom YAML file. After saving, the plugin connects to Home Assistant and populates the entity and service lists.
+The plugin ships with a built-in theme. Optionally point to a custom YAML file (see [Display Themes](#display-themes--customization)). After saving, the plugin connects to Home Assistant and populates the entity and service lists.
 
 ## Button Configuration
 
@@ -194,14 +194,7 @@ Any URL scheme registered with the OS works (e.g. `http://`, `https://`, custom 
 
 ## Display Themes & Customization
 
-The visual appearance of every button (icon, color, label templates) is driven by a YAML configuration file. You can switch between built-in themes or supply your own.
-
-### Built-in Themes
-
-| Theme | Description |
-|---|---|
-| **Default (stable)** | The current release theme, updated with each plugin release. |
-| **Default (preview)** | The development branch theme — may contain new domains/states before the next release. |
+The visual appearance of every button (icon, color, label templates) is driven by a YAML configuration file. The plugin ships with a built-in theme that is updated with each plugin release. You can replace it with your own.
 
 ### Custom Theme
 
