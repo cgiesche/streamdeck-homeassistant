@@ -96,9 +96,8 @@ onMounted(async () => {
         $SD.value.saveGlobalSettings(migratedSettings)
       }
       globalSettings.value = migratedSettings
-      const configUrl =
-        migratedSettings.displayConfiguration?.urlOverride ||
-        migratedSettings.displayConfiguration?.url
+      // Only a user-defined URL is loaded; otherwise the bundled theme is used.
+      const configUrl = migratedSettings.displayConfiguration?.urlOverride
       entityConfigFactory = new EntityConfigFactory(
         configUrl ? () => fetchRemoteYaml(configUrl) : null
       )
