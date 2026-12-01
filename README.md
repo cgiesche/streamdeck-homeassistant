@@ -61,6 +61,52 @@ What is sent:
 
 What is **never** sent: entity IDs, your server URL or access token, titles, labels, service data, or anything else you typed.
 
+## Quick Start: Your First Button
+
+The most important thing to know: **what a button shows and what it does are configured separately.** Picking an entity on the *Appearance* tab only makes the button *display* that entity. Pressing the button does nothing until you also configure an action on the *Actions* tab.
+
+Example — a button that shows a light and toggles it when pressed:
+
+1. Drag **Entity (generic)** from the *Home Assistant* category onto a key.
+2. On the **Appearance** tab, choose the entity, e.g. `light.living_room`. The button now shows the light's icon and state.
+3. Switch to the **Actions** tab and expand **Short Press**:
+   - **Domain:** `light`
+   - **Service:** `light.toggle`
+   - **Entity:** `light.living_room` (yes, again — see the note below)
+4. Press the key. The light toggles, and the button updates to show the new state.
+
+> **Note:** The entity of an action is independent of the Appearance entity. If you leave it empty, the service is called **without a target**, which usually does nothing. Always select the entity in the action, or set `entity_id` in the service data.
+
+Typical short press actions for common entity types:
+
+| Entity | Domain | Service |
+|---|---|---|
+| Light | `light` | `light.toggle` |
+| Switch / plug | `switch` | `switch.toggle` |
+| Fan | `fan` | `fan.toggle` |
+| Cover / blind | `cover` | `cover.toggle` |
+| Media player | `media_player` | `media_player.media_play_pause` |
+| Script | `script` | `script.turn_on` |
+| Scene | `scene` | `scene.turn_on` |
+| Automation | `automation` | `automation.trigger` |
+| Input boolean | `input_boolean` | `input_boolean.toggle` |
+| Anything with on/off | `homeassistant` | `homeassistant.toggle` |
+
+## Which Action Should I Use?
+
+The plugin offers two actions in the Stream Deck app:
+
+| | **Entity (generic)** | **Entity (custom icons)** |
+|---|---|---|
+| Button image | Rendered by the plugin: icon, color, and labels change with the entity's state | Two images *you* provide in the Stream Deck app: one for "off", one for "on" |
+| Custom labels, icon source, theme | ✅ | ❌ (only the title is shown) |
+| Stream Deck + dials | ✅ | ❌ keys only |
+| Use it when… | You want the plugin to draw the button (recommended for most users) | You want your own artwork, e.g. a picture of the actual lamp |
+
+**Entity (custom icons)** switches between the two Stream Deck states of the key: state 2 when the entity is *active* (e.g. `on`, `open`, `playing`, `home`, see [active-states.yml](public/config/active-states.yml)), state 1 otherwise. To set your images, select the key in the Stream Deck app, switch between state 1 and state 2 with the state selector above the title field, and set an image for each.
+
+Both actions are configured in the same way: choose an entity for the display, then configure the actions.
+
 ## Button Configuration
 
 Once connected, the Property Inspector shows two tabs: **Appearance** and **Actions**.
@@ -69,7 +115,7 @@ Once connected, the Property Inspector shows two tabs: **Appearance** and **Acti
 
 #### Entity
 
-A searchable list of all entities from your Home Assistant installation. Type part of the entity name or ID to filter. The selected entity determines which state is displayed on the button and provides the default target for service calls.
+A searchable list of all entities from your Home Assistant installation. Type part of the entity name or ID to filter. The selected entity determines which state is displayed on the button. It does **not** affect what the button does when pressed — that is configured on the Actions tab.
 
 #### Icon Source
 
@@ -117,7 +163,7 @@ Each action card is collapsible. A badge on the **Actions** tab indicates that a
 
 #### Short Press / Long Press *(Keypad)*
 
-Triggered by a normal button press or a press held for more than ~300 ms respectively.
+Triggered by a normal button press or a press held for more than ~300 ms respectively. If no long press action is configured, a long press runs the short press action.
 
 #### Screen Tap / Rotation *(Encoder / dial only)*
 
@@ -130,7 +176,7 @@ Each action shares the same layout:
 
 1. **Domain** — choose the HA service domain (e.g. `light`, `media_player`).
 2. **Service** — choose the service within that domain (e.g. `light.turn_on`).
-3. **Entity** — optionally pick a target entity. If left blank the entity selected on the Appearance tab is used automatically.
+3. **Entity** — the target entity of the service call. This is **not** taken from the Appearance tab — if left blank, the service is called without a target (useful only for services that don't need one, or when you set `entity_id` in the service data).
 4. **Service Data JSON** — optional JSON object passed with the service call.
 
 #### Service Data JSON
@@ -144,7 +190,7 @@ Plain JSON example:
 }
 ```
 
-If `entity_id` is not specified in the JSON, it is added automatically using the entity selected in the action or the Appearance tab. To target multiple entities at once, include it explicitly:
+The entity selected in the action is sent as the service target. To target multiple entities at once, leave the entity empty and set `entity_id` in the JSON instead:
 
 ```json
 {
