@@ -11,12 +11,14 @@ import { EntityConfigFactory } from '@/modules/plugin/entityConfigFactoryNg'
 import { SvgUtils, WIDTH, HEIGHT } from '@/modules/plugin/svgUtils'
 import { CustomIconResolver, applyCustomIcon } from '@/modules/plugin/customIconResolver'
 import { fetchRemoteYaml } from '@/modules/common/remoteConfig'
+import { Telemetry } from '@/modules/plugin/telemetry'
 import nunjucksEnv from '../modules/common/nunjucksEnv.js'
 import { onMounted, ref, shallowRef } from 'vue'
 import defaultActiveStates from '../../public/config/active-states.yml'
 
 let entityConfigFactory
 let customIconResolver
+let telemetry
 const svgUtils = new SvgUtils()
 
 const imageCache = new LruCache(30)
@@ -89,11 +91,15 @@ const rotationPercent = {}
 onMounted(async () => {
   window.connectElgatoStreamDeckSocket = (inPort, inPluginUUID, inRegisterEvent, inInfo) => {
     $SD.value = new StreamDeck(inPort, inPluginUUID, inRegisterEvent, inInfo, '{}')
+    telemetry = new Telemetry($SD.value.info, countActions)
 
     $SD.value.on('globalsettings', (inGlobalSettings) => {
       $SD.value.log('Got global settings.')
       const originalJson = JSON.stringify(inGlobalSettings)
-      const migratedSettings = GlobalSettings.migrate(inGlobalSettings)
+      const migratedSettings = { ...GlobalSettings.migrate(inGlobalSettings) }
+      // The install ID is generated once and persisted, so it survives restarts.
+      // Re-adding it here also restores it if a PI save dropped it.
+      migratedSettings.installId = telemetry.configure(migratedSettings)
       if (JSON.stringify(migratedSettings) !== originalJson) {
         $SD.value.saveGlobalSettings(migratedSettings)
       }
@@ -138,6 +144,7 @@ onMounted(async () => {
         rotationPercent[context] = 0
       }
       actionSettings.value[context] = Settings.parse(message.payload.settings)
+      telemetry.trackConfig(context, message.action, actionSettings.value[context])
       if ($HA.value) {
         $HA.value.getStatesDebounced(entityStatesChanged)
         resubscribeEntities()
@@ -170,7 +177,7 @@ onMounted(async () => {
       if (rotationTimeout[context]) return
 
       let serviceCall = () => {
-        callService(context, settings.button.serviceRotation, {
+        callService(context, settings.button.serviceRotation, 'rotate', {
           ticks: rotationAmount[context],
           rotationPercent: rotationPercent[context],
           rotationAbsolute: 2.55 * rotationPercent[context]
@@ -198,7 +205,7 @@ onMounted(async () => {
       let context = message.context
       let settings = actionSettings.value[context]
       if (!settings) return
-      callService(context, settings.button.serviceTap)
+      callService(context, settings.button.serviceTap, 'tap')
     })
 
     $SD.value.on('didReceiveSettings', (message) => {
@@ -208,6 +215,7 @@ onMounted(async () => {
         rotationPercent[context] = 0
       }
       actionSettings.value[context] = Settings.parse(message.payload.settings)
+      telemetry.trackConfig(context, message.action, actionSettings.value[context])
       if ($HA.value) {
         $HA.value.getStatesDebounced(entityStatesChanged)
         resubscribeEntities()
@@ -513,6 +521,13 @@ function applyTitle(context, customTitle) {
   }
 }
 
+// Usage counts for the telemetry heartbeat (actions on the visible pages)
+function countActions() {
+  const all = Object.values(actionSettings.value)
+  const dials = all.filter((s) => isEncoder(s)).length
+  return { keys: all.length - dials, dials }
+}
+
 function buttonDown(context) {
   const timeout = setTimeout(buttonLongPress, 300, context)
   buttonLongpressTimeouts.set(context, timeout)
@@ -531,7 +546,7 @@ function buttonUp(context) {
 function buttonShortPress(context) {
   let settings = actionSettings.value[context]
   if (!settings) return
-  callService(context, settings.button.serviceShortPress)
+  callService(context, settings.button.serviceShortPress, 'short')
 }
 
 function buttonLongPress(context) {
@@ -539,14 +554,15 @@ function buttonLongPress(context) {
   let settings = actionSettings.value[context]
   if (!settings) return
   if (settings.button.serviceLongPress.serviceId) {
-    callService(context, settings.button.serviceLongPress)
+    callService(context, settings.button.serviceLongPress, 'long')
   } else {
-    callService(context, settings.button.serviceShortPress)
+    callService(context, settings.button.serviceShortPress, 'long')
   }
 }
 
-function callService(context, serviceToCall, serviceDataAttributes = {}) {
+function callService(context, serviceToCall, trigger, serviceDataAttributes = {}) {
   if (!serviceToCall['serviceId']) return
+  telemetry.trackAction(trigger, serviceToCall.serviceId)
 
   try {
     let serviceData = null

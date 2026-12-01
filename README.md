@@ -48,6 +48,19 @@ See the [HA documentation](https://developers.home-assistant.io/docs/auth_api/#l
 
 The plugin ships with a built-in theme. Optionally point to a custom YAML file (see [Display Themes](#display-themes--customization)). After saving, the plugin connects to Home Assistant and populates the entity and service lists.
 
+### Anonymous Usage Statistics
+
+To see which features are actually used, the plugin sends anonymous usage statistics to a self-hosted [Umami](https://umami.is) instance (`stats.traumwald.net`). It is **enabled by default** and can be turned off at any time with the **Send anonymous usage statistics** toggle in the Global Settings.
+
+What is sent:
+
+- Plugin version, Stream Deck app version, operating system, number and type of connected devices
+- Per button: which features are enabled (custom title, custom labels, icon settings, background, which triggers are configured) and the Home Assistant *domain* of the entity (e.g. `light`)
+- Per press, tap, or rotation: the trigger type and the called service name (e.g. `light` / `toggle`)
+- A random installation ID, generated once, so installations can be counted
+
+What is **never** sent: entity IDs, your server URL or access token, titles, labels, service data, or anything else you typed.
+
 ## Button Configuration
 
 Once connected, the Property Inspector shows two tabs: **Appearance** and **Actions**.

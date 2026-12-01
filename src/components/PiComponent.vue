@@ -68,6 +68,20 @@
         </div>
       </div>
 
+      <div class="mb-3">
+        <PiToggleRow
+          id="chkTelemetry"
+          :model-value="telemetryEnabled"
+          label="Send anonymous usage statistics"
+          @update:model-value="saveTelemetryEnabled"
+        />
+        <div class="pi-hint">
+          Helps to see which features are used. Only counts and feature flags are sent (plugin
+          version, enabled options, HA domain and service names, button presses) — never entity
+          IDs, server URLs, titles or other content you entered.
+        </div>
+      </div>
+
       <div v-if="haError" class="pi-alert pi-alert-danger" role="alert">
         <span style="flex: 1; font-size: 12px">{{ haError }}</span>
         <button class="pi-alert-dismiss" type="button" aria-label="Dismiss" @click="haError = ''">
@@ -445,6 +459,7 @@ import TypeaheadSelect from '@/components/ui/TypeaheadSelect.vue'
 import PiToggleRow from '@/components/ui/PiToggleRow.vue'
 import axios from 'axios'
 import { getLogEntries } from '@/modules/common/debugLog'
+import { isTelemetryEnabled } from '@/modules/plugin/telemetry'
 
 const globalSettingsExpanded = ref(true)
 const activeTab = ref('appearance')
@@ -455,6 +470,10 @@ let $SD = null
 const serverUrl = ref('')
 const accessToken = ref('')
 const displayConfigurationUrlOverride = ref('')
+const telemetryEnabled = ref(true)
+// Last global settings received, so saving keeps fields this PI does not edit
+// (e.g. the plugin-generated installId).
+let loadedGlobalSettings = {}
 
 const entity = ref('')
 
@@ -512,6 +531,8 @@ onMounted(() => {
     $SD.on('globalsettings', (globalSettings) => {
       if (globalSettings) {
         const migrated = GlobalSettings.migrate(globalSettings)
+        loadedGlobalSettings = migrated
+        telemetryEnabled.value = isTelemetryEnabled(migrated)
         serverUrl.value = migrated.serverUrl
         accessToken.value = migrated.accessToken
 
@@ -695,14 +716,24 @@ async function saveGlobalSettings() {
     displayConfigurationsSettings.urlOverride = displayConfigurationUrlOverride.value
   }
 
-  $SD.saveGlobalSettings({
+  loadedGlobalSettings = {
+    ...loadedGlobalSettings,
     serverUrl: serverUrl.value,
     accessToken: accessToken.value,
-    displayConfiguration: displayConfigurationsSettings
-  })
+    displayConfiguration: displayConfigurationsSettings,
+    telemetryEnabled: telemetryEnabled.value
+  }
+  $SD.saveGlobalSettings(loadedGlobalSettings)
 
   reconnectDelayMs = RECONNECT_BASE_DELAY_MS
   connectHomeAssistant()
+}
+
+// Saved immediately, independent of the connection settings form.
+function saveTelemetryEnabled(enabled) {
+  telemetryEnabled.value = enabled
+  loadedGlobalSettings = { ...loadedGlobalSettings, telemetryEnabled: enabled }
+  $SD.saveGlobalSettings(loadedGlobalSettings)
 }
 
 function saveSettings() {
