@@ -49,23 +49,7 @@
       </div>
 
       <div class="mb-3">
-        <label class="pi-label" for="displayConfig">Display theme</label>
-        <select
-          id="displayConfig"
-          v-model="displayConfiguration"
-          :disabled="displayConfigurationUrlOverride.length > 0"
-          class="pi-select"
-        >
-          <option
-            v-for="availableConfiguration in manifest['display-configs']"
-            :key="availableConfiguration"
-            :value="availableConfiguration"
-          >
-            {{ availableConfiguration.title }}
-          </option>
-        </select>
-
-        <label for="displayConfigUrlOverride" class="pi-label mt-2">Custom theme URL</label>
+        <label for="displayConfigUrlOverride" class="pi-label">Custom theme URL</label>
         <input
           id="displayConfigUrlOverride"
           v-model="displayConfigurationUrlOverride"
@@ -74,7 +58,7 @@
           placeholder="file://c:/custom.yml"
         />
         <div class="pi-hint">
-          Override with a custom YAML config.
+          Leave empty to use the built-in theme, or point to a custom YAML config.
           <a
             target="_blank"
             rel="noopener"
@@ -444,7 +428,6 @@
 </template>
 
 <script setup>
-import defaultManifest from '../../public/config/manifest.yml'
 import { StreamDeck } from '@/modules/common/streamdeck'
 import {
   Settings,
@@ -461,10 +444,7 @@ import { ObjectUtils } from '@/modules/common/utils'
 import TypeaheadSelect from '@/components/ui/TypeaheadSelect.vue'
 import PiToggleRow from '@/components/ui/PiToggleRow.vue'
 import axios from 'axios'
-import { fetchRemoteYaml } from '@/modules/common/remoteConfig'
 import { getLogEntries } from '@/modules/common/debugLog'
-
-const manifest = ref(defaultManifest)
 
 const globalSettingsExpanded = ref(true)
 const activeTab = ref('appearance')
@@ -474,7 +454,6 @@ let $SD = null
 
 const serverUrl = ref('')
 const accessToken = ref('')
-const displayConfiguration = ref()
 const displayConfigurationUrlOverride = ref('')
 
 const entity = ref('')
@@ -514,8 +493,6 @@ const lastHaError = ref('')
 const controllerType = ref('')
 
 onMounted(() => {
-  updateManifest()
-
   window.connectElgatoStreamDeckSocket = (
     inPort,
     inPropertyInspectorUUID,
@@ -538,13 +515,7 @@ onMounted(() => {
         serverUrl.value = migrated.serverUrl
         accessToken.value = migrated.accessToken
 
-        let displayConfigurationFromSettings = migrated.displayConfiguration
-        if (displayConfigurationFromSettings) {
-          displayConfiguration.value = displayConfigurationFromSettings
-          if (displayConfigurationFromSettings.urlOverride) {
-            displayConfigurationUrlOverride.value = displayConfigurationFromSettings.urlOverride
-          }
-        }
+        displayConfigurationUrlOverride.value = migrated.displayConfiguration?.urlOverride || ''
 
         if (serverUrl.value && accessToken.value) {
           connectHomeAssistant()
@@ -587,15 +558,6 @@ onMounted(() => {
     })
   }
 })
-
-function updateManifest() {
-  console.log('Updating manifest.')
-  fetchRemoteYaml(
-    'https://cdn.jsdelivr.net/gh/cgiesche/streamdeck-homeassistant@master/public/config/manifest.yml'
-  )
-    .then((loadedManifest) => (manifest.value = loadedManifest))
-    .catch((error) => console.log(`Failed to download updated manifest.yml: ${error}`))
-}
 
 watch(haConnectionState, (state) => {
   if (state === 'connected') globalSettingsExpanded.value = false
@@ -719,7 +681,7 @@ function connectHomeAssistant(url = serverUrl.value, token = accessToken.value) 
 async function saveGlobalSettings() {
   haError.value = ''
 
-  let displayConfigurationsSettings = { ...displayConfiguration.value }
+  let displayConfigurationsSettings = {}
 
   if (displayConfigurationUrlOverride.value) {
     try {
@@ -820,7 +782,6 @@ function buildDebugReport() {
     '--- Home Assistant connection ---',
     `server:           ${redactUrl(serverUrl.value)}`,
     `token:            ${accessToken.value ? `${accessToken.value.length} chars (redacted)` : '(empty)'}`,
-    `theme:            ${displayConfiguration.value?.title ?? '(default)'}`,
     `theme override:   ${displayConfigurationUrlOverride.value || '(none)'}`,
     `state:            ${haConnectionState.value}`,
     `last error:       ${haError.value || lastHaError.value || '(none)'}`,
