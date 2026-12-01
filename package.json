@@ -20,12 +20,12 @@
     "@iconify/utils": "^3.1.7",
     "@mdi/font": "^7.4.47",
     "@mdi/js": "^7.4.47",
-    "axios": "^1.20.0",
-    "core-js": "^3.50.0",
-    "home-assistant-js-websocket": "^9.7.1",
+    "axios": "^1.21.1",
+    "core-js": "^3.51.0",
+    "home-assistant-js-websocket": "^9.9.0",
     "js-yaml": "5.5.0",
     "nunjucks": "3.2.4",
-    "vue": "^3.5.44"
+    "vue": "^3.5.46"
   },
   "overrides": {
     "@modyfi/vite-plugin-yaml": {
@@ -33,18 +33,18 @@
     }
   },
   "devDependencies": {
-    "@elgato/cli": "^1.10.2",
+    "@elgato/cli": "^1.10.6",
     "@eslint/js": "^10.0.1",
     "@modyfi/vite-plugin-yaml": "^1.1.1",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.1.0",
     "@vue/eslint-config-prettier": "^10.2.0",
-    "eslint": "^10.12.0",
-    "eslint-plugin-vue": "^10.11.1",
-    "globals": "^17.13.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
     "npm-check-updates": "^23.1.1",
-    "prettier": "^3.9.10",
-    "sass": "^1.105.2",
-    "vite": "^8.3.4",
-    "vitest": "^5.0.5"
+    "prettier": "^3.10.1",
+    "sass": "^1.108.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
