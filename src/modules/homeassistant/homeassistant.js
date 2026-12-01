@@ -128,12 +128,20 @@ export class Homeassistant {
 
   // Requests can fail when the connection drops mid-flight; log instead of
   // leaving an unhandled rejection. The reconnect triggers a fresh sync.
+  // Errors thrown by the callback itself are not request failures and must
+  // not be reported as such, so they are logged separately.
   _request(type, callback) {
     if (!this._connection) return
-    this._connection
-      .sendMessagePromise({ type })
-      .then(callback)
-      .catch((e) => console.warn(`${type} failed: ${e?.message ?? JSON.stringify(e)}`))
+    this._connection.sendMessagePromise({ type }).then(
+      (result) => {
+        try {
+          callback(result)
+        } catch (e) {
+          console.error(`${type} handler failed:`, e)
+        }
+      },
+      (e) => console.warn(`${type} failed: ${e?.message ?? JSON.stringify(e)}`)
+    )
   }
 
   getCustomIcon(set, icon) {
