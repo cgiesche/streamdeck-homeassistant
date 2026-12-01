@@ -256,15 +256,13 @@
           </div>
         </div>
 
-        <!-- Service indicator (Keypad only) -->
-        <template v-if="controllerType !== 'Encoder'">
-          <PiToggleRow
-            id="chkEnableServiceIndicator"
-            v-model="enableServiceIndicator"
-            label="Visual service indicators"
-            class="mb-2"
-          />
-        </template>
+        <!-- Service indicator -->
+        <PiToggleRow
+          id="chkEnableServiceIndicator"
+          v-model="enableServiceIndicator"
+          label="Visual service indicators"
+          class="mb-2"
+        />
 
         <!-- Custom title toggle -->
         <PiToggleRow id="chkButtonTitle" v-model="useCustomTitle" label="Custom title">
