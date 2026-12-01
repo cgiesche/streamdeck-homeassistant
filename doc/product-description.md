@@ -22,4 +22,6 @@ Control and monitor your Home Assistant smart home directly from your Stream Dec
 - A running Home Assistant instance reachable over WebSocket (`http://` local or `https://` remote)
 - A Long-Lived Access Token with admin rights (the plugin uses the `execute_script` command)
 
+**Privacy:** The plugin sends anonymous usage statistics (enabled features, button presses, no entity names or personal data). You can opt out in the Global Settings.
+
 **Setup tip:** Add a button, open its Property Inspector, and fill in the Global Settings (Server URL, Access Token, Display Theme). The plugin then connects and populates your entity and service lists automatically.
