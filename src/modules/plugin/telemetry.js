@@ -7,7 +7,7 @@
 
 const UMAMI_ENDPOINT = 'https://stats.traumwald.net/api/send'
 const UMAMI_WEBSITE_ID = '1c6a5f60-f63d-4408-aeef-26b0d102a84d'
-const HOSTNAME = 'streamdeck-plugin'
+const HOSTNAME = 'sdha.traumwald.net'
 const HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000
 const CONFIG_DEBOUNCE_MS = 60 * 1000
 
