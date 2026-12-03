@@ -80,10 +80,11 @@ export class Telemetry {
 
     if (this.#enabled && !wasEnabled) {
       this.#track('plugin_start', this.#environment())
-      this.#heartbeatTimer = setInterval(
-        () => this.#track('heartbeat', { ...this.#environment(), ...this.#getUsage?.() }),
-        HEARTBEAT_INTERVAL_MS
-      )
+      this.#trackPageview()
+      this.#heartbeatTimer = setInterval(() => {
+        this.#track('heartbeat', { ...this.#environment(), ...this.#getUsage?.() })
+        this.#trackPageview()
+      }, HEARTBEAT_INTERVAL_MS)
     } else if (!this.#enabled && wasEnabled) {
       clearInterval(this.#heartbeatTimer)
       this.#heartbeatTimer = null
@@ -133,17 +134,30 @@ export class Telemetry {
     }
   }
 
+  /**
+   * Umami's dashboard (visitors, country, OS, language, ...) only counts page
+   * views and ignores named events, so each start and each heartbeat also
+   * reports one page view. The path carries the plugin version, which makes
+   * the "Pages" panel show the version distribution.
+   */
+  #trackPageview() {
+    const version = this.#info.plugin?.version
+    this.#send({ url: version ? `/plugin/${version}` : '/plugin' })
+  }
+
   #track(name, data) {
+    this.#send({ url: '/plugin', name, data })
+  }
+
+  #send(payload) {
     const body = {
       type: 'event',
       payload: {
         website: UMAMI_WEBSITE_ID,
         hostname: HOSTNAME,
-        url: '/plugin',
         language: navigator.language,
         id: this.#installId,
-        name,
-        data
+        ...payload
       }
     }
     fetch(UMAMI_ENDPOINT, {

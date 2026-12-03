@@ -104,12 +104,26 @@ describe('Telemetry', () => {
     const telemetry = new Telemetry({ plugin: { version: '1.2.3' } })
     telemetry.configure({ installId: 'abc' })
     telemetry.trackAction('long', 'light.turn_on')
-    const [start, action] = sentEvents()
+    const [start, action] = sentEvents().filter((e) => e.name)
     expect(start).toMatchObject({ name: 'plugin_start', id: 'abc', data: { version: '1.2.3' } })
     expect(action).toMatchObject({
       name: 'action',
       data: { trigger: 'long', domain: 'light', service: 'turn_on' }
     })
+  })
+
+  it('sends a page view on start and with every heartbeat, but not per action', () => {
+    const telemetry = new Telemetry({ plugin: { version: '1.2.3' } })
+    telemetry.configure({ installId: 'abc' })
+    telemetry.trackAction('short', 'light.toggle')
+    const pageviews = () => sentEvents().filter((e) => !e.name)
+    expect(pageviews()).toEqual([
+      expect.objectContaining({ url: '/plugin/1.2.3', id: 'abc', hostname: 'sdha.traumwald.net' })
+    ])
+    expect(pageviews()[0]).not.toHaveProperty('data')
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000)
+    expect(pageviews()).toHaveLength(2)
+    expect(sentEvents().filter((e) => e.name === 'heartbeat')).toHaveLength(1)
   })
 
   it('debounces config snapshots and skips unchanged ones', () => {
