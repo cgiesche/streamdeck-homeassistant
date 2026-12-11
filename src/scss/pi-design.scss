@@ -646,7 +646,7 @@ a {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
-  max-height: 220px;
+  max-height: 320px;
   overflow: hidden;
 
   .pi-entity-list {
@@ -656,14 +656,17 @@ a {
   }
 }
 
+// Two-line rows: the property inspector in the Elgato app is only ~440px wide,
+// so name and entity id each get the full row width and wrap instead of being
+// truncated (#436).
 .pi-entity-item {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 6px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 5px 8px;
   cursor: pointer;
   min-height: 32px;
+  justify-content: center;
   transition: background 0.08s;
 
   &:hover {
@@ -683,33 +686,44 @@ a {
   }
 }
 
+.pi-entity-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
 .pi-entity-badge {
-  font-size: 10px;
+  flex-shrink: 0;
+  font-size: 9px;
   font-weight: 600;
-  padding: 1px 5px;
+  padding: 0 4px;
   border-radius: var(--pi-radius-sm);
   color: #fff;
   white-space: nowrap;
-  min-width: 44px;
-  text-align: center;
   opacity: 0.9;
 }
 
 .pi-entity-name {
   font-size: 13px;
   color: var(--pi-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .pi-entity-id {
+  min-width: 0;
   font-size: 11px;
   color: var(--pi-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: right;
+  overflow-wrap: anywhere;
+  font-family: var(--pi-font-mono);
+}
+
+.pi-entity-selected-id {
+  margin-top: 3px;
+  padding: 0 2px;
+  font-size: 11px;
+  color: var(--pi-text-muted);
+  overflow-wrap: anywhere;
   font-family: var(--pi-font-mono);
 }
 
