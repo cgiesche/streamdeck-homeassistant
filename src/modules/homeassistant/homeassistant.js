@@ -83,7 +83,15 @@ export class Homeassistant {
 
   async _heartbeat() {
     const conn = this._connection
-    if (!conn?.connected || this._heartbeatPending) return
+    if (!conn || this._heartbeatPending) return
+    // This class handles every 'disconnected' event by closing itself, so a
+    // live instance whose socket is no longer OPEN lost it without a close
+    // event (seen after system sleep). Without this, no ping is ever sent
+    // and the dead connection goes unnoticed.
+    if (!conn.connected) {
+      this._forceReconnect(conn, 'socket no longer open')
+      return
+    }
     this._heartbeatPending = true
     let timer
     try {
@@ -96,14 +104,21 @@ export class Homeassistant {
     } catch (e) {
       // Other rejections mean the socket already closed; the 'disconnected'
       // handler deals with those.
-      if (e === HEARTBEAT_TIMED_OUT && !this._closed && conn === this._connection) {
-        this._closeReason = `no reply to ping within ${HEARTBEAT_TIMEOUT_MS / 1000}s`
-        conn.reconnect(true)
+      if (e === HEARTBEAT_TIMED_OUT) {
+        this._forceReconnect(conn, `no reply to ping within ${HEARTBEAT_TIMEOUT_MS / 1000}s`)
       }
     } finally {
       clearTimeout(timer)
       this._heartbeatPending = false
     }
+  }
+
+  // Fires 'disconnected' synchronously, so the handler there closes this
+  // instance and hands reconnecting to onClose with the given reason.
+  _forceReconnect(conn, reason) {
+    if (this._closed || conn !== this._connection) return
+    this._closeReason = reason
+    conn.reconnect(true)
   }
 
   // Coalesces bursts of calls into one get_states request, but every callback
