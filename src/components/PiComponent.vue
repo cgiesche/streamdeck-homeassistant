@@ -62,7 +62,7 @@
           <a
             target="_blank"
             rel="noopener"
-            href="https://raw.githubusercontent.com/cgiesche/streamdeck-homeassistant/master/public/config/default-display-config.yml"
+            href="https://raw.githubusercontent.com/cgiesche/streamdeck-homeassistant/legacy-3.5.x/public/config/default-display-config.yml"
             >Example</a
           >
         </div>
@@ -580,7 +580,7 @@ onMounted(() => {
       serviceTap.value = settings['button']['serviceTap']
       serviceRotation.value = settings['button']['serviceRotation']
       rotationTickMultiplier.value = settings['rotationTickMultiplier'] || 1
-      rotationTickBucketSizeMs.value = settings['rotationTickBucketSizeMs'] || 300
+      rotationTickBucketSizeMs.value = settings['rotationTickBucketSizeMs'] ?? 300
     })
   }
 })
