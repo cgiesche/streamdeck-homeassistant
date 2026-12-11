@@ -4,16 +4,39 @@ Control and monitor your Home Assistant entities directly from an Elgato Stream 
 
 ![Example buttons](doc/example.png)
 
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Initial Setup (Global Settings)](#initial-setup-global-settings)
+- [Quick Start: Your First Button](#quick-start-your-first-button)
+- [Which Action Should I Use?](#which-action-should-i-use)
+- [Button Configuration](#button-configuration)
+- [Special Services](#special-services)
+- [Display Themes & Customization](#display-themes--customization)
+- [Template Variables](#template-variables)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+
 ## Features
 
 - **Real-time state display** — button icons and colors update instantly as entity states change
 - **Generic entity support** — any HA entity works out of the box, even if its domain has no dedicated icon
-- **Stream Deck Keypad and Encoder (dial) support** — configure short press, long press, screen tap, and dial rotation actions independently
+- **Stream Deck keys and Stream Deck + dials** — configure short press, long press, touchscreen tap, and dial rotation independently
+- **Flexible button layout** — icon on top, at the bottom, or filling the whole button; solid or gradient backgrounds; adjustable label font size
+- **Entity pictures** — entities with an `entity_picture` (e.g. album art of a media player, a person's photo) use it as the button background
 - **Nunjucks templates** — use live entity attributes in button titles and labels
-- **Jinja2 templates in service data** — call HA script templates with dynamic values
+- **Jinja2 templates in service data** — compute dynamic values server-side in Home Assistant
 - **Customizable display themes** — swap or extend the built-in YAML display config to change icons, colors, and labels globally
-- **Icon source control** — choose plugin icons, Home Assistant entity icons, or hide them entirely
-- **Visual service indicators** — colored corner dots on Keypad buttons show which actions are configured
+- **Icon source control** — choose plugin icons, Home Assistant entity icons (including [Custom Icons](https://github.com/thomasloven/hass-custom_icons)), or hide them entirely
+- **Visual service indicators** — a colored corner marker shows whether a button has a press action configured
+
+## Requirements
+
+- Stream Deck software **6.9** or newer on **Windows 10+** or **macOS 10.11+**
+- A Home Assistant instance reachable from the computer running the Stream Deck software
+- A Home Assistant **long-lived access token of an admin user** (see [Access Token](#access-token))
 
 ## Installation
 
@@ -29,24 +52,28 @@ Install directly from the [official Stream Deck Store](https://apps.elgato.com/p
 
 ## Initial Setup (Global Settings)
 
-After adding any plugin button to your Stream Deck, open its Property Inspector and fill in the **Global Settings** section. These settings apply to every button.
+After adding any plugin button to your Stream Deck, open its Property Inspector (the settings panel below the Stream Deck canvas) and fill in the **Global Settings**. These settings apply to every button.
 
 ### Server URL
 
-The URL of your Home Assistant WebSocket API:
+The base URL of your Home Assistant instance, exactly as you open it in the browser:
 
 - Local network (no SSL): `http://192.168.1.100:8123`
 - Remote / SSL: `https://ha.mydomain.net:8123`
 
 ### Access Token
 
-Create a **Long-Lived Access Token** from your Home Assistant profile page (scroll to the bottom of the page under *Security*). The token needs **admin rights** because the plugin uses the `execute_script` command, which is restricted to admin users.
+Create a **Long-Lived Access Token** from your Home Assistant profile page (*Security* tab, at the bottom). The token must belong to an **admin user**, because the plugin calls services via the `execute_script` command, which Home Assistant restricts to admins.
 
 See the [HA documentation](https://developers.home-assistant.io/docs/auth_api/#long-lived-access-token) for step-by-step instructions.
 
-### Display Theme
+### Custom Theme URL
 
-The plugin ships with a built-in theme. Optionally point to a custom YAML file (see [Display Themes](#display-themes--customization)). After saving, the plugin connects to Home Assistant and populates the entity and service lists.
+Leave empty to use the built-in theme, or point to your own YAML file (see [Display Themes](#display-themes--customization)).
+
+### Connect
+
+Click **Save and connect**. Once connected, the Global Settings collapse into a small status bar showing your server URL. Click the **⚙** icon in that bar to edit them again.
 
 ### Anonymous Usage Statistics
 
@@ -63,17 +90,21 @@ What is **never** sent: entity IDs, your server URL or access token, titles, lab
 
 ## Quick Start: Your First Button
 
-The most important thing to know: **what a button shows and what it does are configured separately.** Picking an entity on the *Appearance* tab only makes the button *display* that entity. Pressing the button does nothing until you also configure an action on the *Actions* tab.
+Two things to know up front:
+
+1. **What a button shows and what it does are configured separately.** Picking an entity on the *Appearance* tab only makes the button *display* that entity. Pressing the button does nothing until you also configure an action on the *Short Press* tab.
+2. **Changes are only applied when you click _Save configuration_** at the bottom of the panel.
 
 Example — a button that shows a light and toggles it when pressed:
 
 1. Drag **Entity (generic)** from the *Home Assistant* category onto a key.
-2. On the **Appearance** tab, choose the entity, e.g. `light.living_room`. The button now shows the light's icon and state.
-3. Switch to the **Actions** tab and expand **Short Press**:
+2. On the **Appearance** tab, choose the entity, e.g. `light.living_room`.
+3. Switch to the **Short Press** tab:
    - **Domain:** `light`
    - **Service:** `light.toggle`
    - **Entity:** `light.living_room` (yes, again — see the note below)
-4. Press the key. The light toggles, and the button updates to show the new state.
+4. Click **Save configuration**. The button now shows the light's icon and state.
+5. Press the key. The light toggles, and the button updates to show the new state.
 
 > **Note:** The entity of an action is independent of the Appearance entity. If you leave it empty, the service is called **without a target**, which usually does nothing. Always select the entity in the action, or set `entity_id` in the service data.
 
@@ -99,7 +130,7 @@ The plugin offers two actions in the Stream Deck app:
 | | **Entity (generic)** | **Entity (custom icons)** |
 |---|---|---|
 | Button image | Rendered by the plugin: icon, color, and labels change with the entity's state | Two images *you* provide in the Stream Deck app: one for "off", one for "on" |
-| Custom labels, icon source, theme | ✅ | ❌ (only the title is shown) |
+| Custom labels, icon source, layout, background, theme | ✅ | ❌ (only the title is shown) |
 | Stream Deck + dials | ✅ | ❌ keys only |
 | Use it when… | You want the plugin to draw the button (recommended for most users) | You want your own artwork, e.g. a picture of the actual lamp |
 
@@ -109,13 +140,21 @@ Both actions are configured in the same way: choose an entity for the display, t
 
 ## Button Configuration
 
-Once connected, the Property Inspector shows two tabs: **Appearance** and **Actions**.
+Once connected, the Property Inspector shows one tab for the appearance and one tab per trigger:
+
+| Tab | Available on |
+|---|---|
+| **Appearance** | keys and dials |
+| **Short Press** / **Long Press** | keys and dials (pressing the dial) |
+| **Screen Tap** / **Rotation** | Stream Deck + dials only |
+
+A dot on a trigger tab shows that an action is configured for it. Remember to click **Save configuration** after making changes.
 
 ### Appearance Tab
 
 #### Entity
 
-A searchable list of all entities from your Home Assistant installation. Type part of the entity name or ID to filter. The selected entity determines which state is displayed on the button. It does **not** affect what the button does when pressed — that is configured on the Actions tab.
+A searchable list of all entities from your Home Assistant installation. Type part of the entity name or ID to filter. The selected entity determines which state is displayed on the button. It does **not** affect what the button does when pressed — that is configured on the trigger tabs.
 
 #### Icon Source
 
@@ -129,9 +168,31 @@ Controls which icon is shown on the button:
 
 With the [Custom Icons](https://github.com/thomasloven/hass-custom_icons) integration installed, identifiers such as `fa6-solid:shield` and `local:my-icon` are supported. Icons are cached and fall back to the plugin icon when unavailable. Custom SVGs can use `currentColor` to inherit the entity color; explicit colors are preserved.
 
-#### Visual Service Indicators *(Keypad only)*
+#### Icon Layout
 
-When enabled, small colored dots appear at the corners of the button to indicate which actions are configured (short press, long press, etc.).
+Only shown when an icon is displayed:
+
+| Option | Layout |
+|---|---|
+| **Standard** | Icon at the top, up to 2 label lines below |
+| **Bottom** | Icon at the bottom, up to 2 label lines above |
+| **Full** | Icon fills the whole button, up to 4 label lines on top of it (with an outline for readability) |
+
+Without an icon, the full button is used for up to 4 label lines.
+
+#### Button Background
+
+| Option | Behaviour |
+|---|---|
+| **None** | Uses the background defined by the theme; transparent if the theme defines none. |
+| **Solid** | A single color. |
+| **Gradient** | A radial gradient from the *Center* color to the *Edge* color. |
+
+If the entity has an `entity_picture` attribute (e.g. album art of a media player), the picture is used as the background, darkened slightly so icon and labels stay readable.
+
+#### Visual Service Indicators *(keys only)*
+
+When enabled, a marker in the top-right corner shows which actions are configured: **green** for a short press action, **blue** when a long press action is configured as well.
 
 #### Custom Title
 
@@ -147,32 +208,34 @@ Example templates:
 {{media_title}} — {{media_artist}}
 ```
 
-The list of available variables for the selected entity is shown below the input field (click *Available variables* to expand).
+The list of available variables for the selected entity is shown below the input field (click *Available variables* to expand). See also [Template Variables](#template-variables).
 
 #### Custom Labels
 
-Each button can display up to four lines of text rendered inside the button image itself (independent of the Stream Deck title). Enter one line per text row.
+Text lines rendered inside the button image itself (independent of the Stream Deck title). Enter one line per text row; they replace the labels defined by the theme.
 
-- Lines 1 and 2 overlap the icon area — leave them blank unless you have no icon.
-- Lines 3 and 4 appear in the lower portion of the button.
+- **Standard** and **Bottom** layout show up to 2 lines; **Full** layout (or no icon) shows up to 4.
+- Blank lines at the start are skipped in the 2-line layouts, so labels written for older versions (lines 1–2 left blank) still end up below the icon.
 - Supports the same [Nunjucks templates](https://mozilla.github.io/nunjucks/templating.html) as Custom Title.
 
-### Actions Tab
+#### Label Font Size
 
-Each action card is collapsible. A badge on the **Actions** tab indicates that at least one action is configured.
+Slider for the font size of the labels (12–72 px). Click **reset** to go back to the default.
 
-#### Short Press / Long Press *(Keypad)*
+### Trigger Tabs
 
-Triggered by a normal button press or a press held for more than ~300 ms respectively. If no long press action is configured, a long press runs the short press action.
+#### Short Press / Long Press
 
-#### Screen Tap / Rotation *(Encoder / dial only)*
+Triggered by a normal press or a press held for more than 300 ms respectively. This applies to keys and to pressing a Stream Deck + dial. If no long press action is configured, a long press runs the short press action.
+
+#### Screen Tap / Rotation *(Stream Deck + dials only)*
 
 - **Screen Tap** — fires when the touchscreen panel above the dial is tapped.
 - **Rotation** — fires as the dial is turned. Additional variables are available in the service data JSON (see below).
 
 ### Configuring a Service Call
 
-Each action shares the same layout:
+Each trigger tab shares the same layout:
 
 1. **Domain** — choose the HA service domain (e.g. `light`, `media_player`).
 2. **Service** — choose the service within that domain (e.g. `light.turn_on`).
@@ -205,7 +268,7 @@ When a service is selected, any **required fields** are auto-inserted into the J
 
 #### Jinja2 Templates in Service Data
 
-You can use [Jinja2 templates](https://www.home-assistant.io/docs/configuration/templating/) to compute dynamic values server-side. Wrap Jinja2 expressions in `{% raw %}` / `{% endraw %}` tags so the plugin passes them through to HA instead of evaluating them as Nunjucks:
+You can use [Jinja2 templates](https://www.home-assistant.io/docs/configuration/templating/) to compute dynamic values server-side in Home Assistant. Since the plugin renders the service data with Nunjucks first, wrap Jinja2 expressions in `{% raw %}` / `{% endraw %}` tags so they are passed through to HA unchanged:
 
 ```json
 {
@@ -213,14 +276,14 @@ You can use [Jinja2 templates](https://www.home-assistant.io/docs/configuration/
 }
 ```
 
-#### Rotation Variables *(Encoder only)*
+#### Rotation Variables *(Stream Deck + dials only)*
 
 The following Nunjucks variables are available inside the **Rotation** service data JSON:
 
 | Variable | Description |
 |---|---|
-| `{{ticks}}` | Number of ticks rotated. Negative = left, positive = right. |
-| `{{rotationPercent}}` | Rotation position as a percentage (0–100). |
+| `{{ticks}}` | Number of ticks rotated since the last call (after the tick multiplier). Negative = left, positive = right. |
+| `{{rotationPercent}}` | Rotation position as a percentage (0–100). Each tick changes it by 1 (times the tick multiplier). |
 | `{{rotationAbsolute}}` | Rotation position as an absolute value (0–255). |
 
 Example — set a light's brightness from the dial position:
@@ -233,7 +296,7 @@ Example — set a light's brightness from the dial position:
 
 **Tick multiplier** — scales each physical tick before it is added to the running total. Range: 0.1–10.
 
-**Tick bucket size** — aggregates ticks for the specified duration (ms) before firing a single service call. Set to 0 to fire on every tick. Useful for avoiding too many rapid calls when spinning the dial quickly.
+**Tick bucket size** — aggregates ticks for the specified duration (ms, default 300) before firing a single service call. Useful for avoiding too many rapid calls when spinning the dial quickly.
 
 ## Special Services
 
@@ -253,19 +316,23 @@ Any URL scheme registered with the OS works (e.g. `http://`, `https://`, custom 
 
 ## Display Themes & Customization
 
-The visual appearance of every button (icon, color, label templates) is driven by a YAML configuration file. The plugin ships with a built-in theme that is updated with each plugin release. You can replace it with your own.
+The visual appearance of every button (icon, color, background, label templates) is driven by a YAML configuration file. The plugin ships with a built-in theme that is updated with each plugin release. You can replace it with your own.
 
 ### Custom Theme
 
-To use your own theme, paste a URL into the **Custom theme URL** field in Global Settings. The file must be accessible by the Stream Deck application (local `file://` paths or a web server both work).
+To use your own theme, paste a URL into the **Custom theme URL** field in Global Settings. The file must be accessible by the Stream Deck application (local `file://` paths such as `file://c:/custom.yml`, or a web server).
 
-The [default-display-config.yml](https://raw.githubusercontent.com/cgiesche/streamdeck-homeassistant/master/public/config/default-display-config.yml) is a good starting point. The config format supports:
+The [default-display-config.yml](https://raw.githubusercontent.com/cgiesche/streamdeck-homeassistant/legacy-3.5.x/public/config/default-display-config.yml) is a good starting point; the comment at its top documents the format. It supports:
 
-- Per-domain default icon, color, and label templates
+- Global defaults (`_color`, `_labelTemplates`) and per-state defaults (`_states`, e.g. `unavailable`)
+- Per-domain `icon`, `color`, `backgroundColor`, `backgroundColorEnd` (radial gradient), and `labelTemplates`
 - Per-domain-class overrides (e.g. `binary_sensor` → `plug`)
 - Per-state overrides (e.g. `light` → `on`)
-- Nunjucks / Jinja2 templates in `color`, `icon`, and `labelTemplates` fields
-- `feedback` + `feedbackLayout` for the Encoder touchscreen indicator bar
+- Nunjucks templates in `color`, `icon`, and `labelTemplates` fields
+- Icons from [Material Design Icons](https://pictogrammers.com/library/mdi/) (`mdi:lightbulb`) and Hue icons (`hue:…`)
+- `feedback` + `feedbackLayout` for the Stream Deck + touchscreen indicator bar
+
+More specific entries win: default < state < domain < domain + state < domain + class < domain + class + state.
 
 ## Template Variables
 
@@ -276,9 +343,49 @@ All Nunjucks template fields (Custom Title, Custom Labels, and theme `labelTempl
 | `{{state}}` | The main state string (e.g. `on`, `off`, `12.4`) |
 | `{{unit_of_measurement}}` | Unit string for sensor entities (e.g. `°C`, `%`, `W`) |
 | `{{friendly_name}}` | Human-readable entity name from HA |
+| `{{last_changed}}` / `{{last_updated}}` | Time of the last state change / update, formatted in your local time |
 | `{{<attribute>}}` | Any entity attribute (e.g. `{{brightness}}`, `{{media_title}}`) |
 
 The full list of available variables for the currently selected entity is shown in the *Available variables* expander in the Appearance tab.
+
+## Troubleshooting
+
+**The entity list is empty / the tabs don't appear.**
+The plugin isn't connected. Check the server URL (including `http://` or `https://` and the port) and the access token, then click **Save and connect**. Connection errors are shown above the button.
+
+**Pressing the button does nothing.**
+Check that a service is selected on the *Short Press* tab, that the **Entity** of the action is set (it is not taken from the Appearance tab), and that you clicked **Save configuration**.
+
+**A yellow warning triangle appears on the button.**
+The service call failed or the connection to Home Assistant was lost. Common causes: the token does not belong to an admin user, the service data is not valid JSON, or a template in it could not be rendered.
+
+**My custom title is not shown.**
+Clear the title field in the main Stream Deck window — a non-empty Stream Deck title takes precedence.
+
+**Reporting a bug**
+Click **Copy debug info** at the bottom of the Property Inspector and paste the result into your [GitHub issue](https://github.com/cgiesche/streamdeck-homeassistant/issues). It contains version and connection information; the access token is redacted.
+
+## Development
+
+Requirements: Node.js and npm.
+
+```bash
+npm install
+npm run build       # production build into build/de.perdoctus.streamdeck.homeassistant.sdPlugin
+npm run build-dev   # development build with sourcemaps
+npm run lint        # lint and auto-fix
+npm test            # unit tests (vitest)
+npm run bundle      # create a distributable .streamDeckPlugin (requires the Elgato CLI)
+```
+
+To try a build, copy (or link) `build/de.perdoctus.streamdeck.homeassistant.sdPlugin` into the Stream Deck plugins folder and restart the Stream Deck software:
+
+- Windows: `%APPDATA%\Elgato\StreamDeck\Plugins\`
+- macOS: `~/Library/Application Support/com.elgato.StreamDeck/Plugins/`
+
+Active development happens on the `legacy-3.5.x` branch; please open pull requests against it.
+
+There is also an interactive editor for display themes (`npm run build-editor`, entry point `editor.html`) that lets you edit a theme with a live preview and export it as YAML.
 
 ---
 
