@@ -208,6 +208,17 @@ onMounted(async () => {
       callService(context, settings.button.serviceTap, 'tap')
     })
 
+    // After sleep the Home Assistant socket can be dead without ever firing a
+    // close event, and timers may not have run. Start over with a fresh
+    // connection, which also reloads all states and resubscribes.
+    $SD.value.on('systemDidWakeUp', () => {
+      if (!$HA.value) return
+      logConnection('System woke up, reconnecting to Home Assistant')
+      haEntitySubscription = null
+      reconnectDelayMs = RECONNECT_BASE_DELAY_MS
+      connectHomeAssistant()
+    })
+
     $SD.value.on('didReceiveSettings', (message) => {
       let context = message.context
       rotationAmount[context] = 0
