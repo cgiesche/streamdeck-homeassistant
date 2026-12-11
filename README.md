@@ -154,7 +154,11 @@ A dot on a trigger tab shows that an action is configured for it. Remember to cl
 
 #### Entity
 
-A searchable list of all entities from your Home Assistant installation. Type part of the entity name or ID to filter. The selected entity determines which state is displayed on the button. It does **not** affect what the button does when pressed — that is configured on the trigger tabs.
+A searchable list of all entities from your Home Assistant installation. Each entry shows the friendly name, the domain, and the entity ID; hover an entry to see both in full.
+
+Type to filter: every word you enter must appear in the name or the entity ID, in any order — `kitchen light 2` finds `light.kitchen_light_2`. After selecting, the entity ID is shown below the field, so entities with the same name can be told apart.
+
+The selected entity determines which state is displayed on the button. It does **not** affect what the button does when pressed — that is configured on the trigger tabs.
 
 #### Icon Source
 
@@ -234,6 +238,8 @@ Triggered by a normal press or a press held for more than 300 ms respectively. T
 - **Rotation** — fires as the dial is turned. Additional variables are available in the service data JSON (see below).
 
 ### Configuring a Service Call
+
+The domain, service, and entity pickers work like the entity picker on the Appearance tab: multi-word search, and the selected service or entity ID is shown below the field.
 
 Each trigger tab shares the same layout:
 
