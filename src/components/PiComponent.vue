@@ -529,6 +529,13 @@ onMounted(() => {
     $SD.on('globalsettings', (globalSettings) => {
       if (globalSettings) {
         const migrated = GlobalSettings.migrate(globalSettings)
+        // Every PI that connects requests the global settings, and the answer
+        // reaches all open PIs. Reconnecting on each of them makes N open PIs
+        // open N^2 connections, so only reconnect when it changes something.
+        const needsConnect =
+          haConnectionState.value === 'disconnected' ||
+          migrated.serverUrl !== connectedServerUrl ||
+          migrated.accessToken !== connectedAccessToken
         loadedGlobalSettings = migrated
         telemetryEnabled.value = isTelemetryEnabled(migrated)
         serverUrl.value = migrated.serverUrl
@@ -536,7 +543,7 @@ onMounted(() => {
 
         displayConfigurationUrlOverride.value = migrated.displayConfiguration?.urlOverride || ''
 
-        if (serverUrl.value && accessToken.value) {
+        if (serverUrl.value && accessToken.value && needsConnect) {
           connectHomeAssistant()
         }
       }
@@ -603,6 +610,9 @@ const RECONNECT_BASE_DELAY_MS = 5000
 const RECONNECT_MAX_DELAY_MS = 60000
 let reconnectDelayMs = RECONNECT_BASE_DELAY_MS
 let reconnectTimeout = null
+// Settings of the current (or pending) connection
+let connectedServerUrl = null
+let connectedAccessToken = null
 
 function scheduleReconnect(url, token) {
   window.clearTimeout(reconnectTimeout)
@@ -618,6 +628,8 @@ function connectHomeAssistant(url = serverUrl.value, token = accessToken.value) 
   if ($HA) {
     $HA.close()
   }
+  connectedServerUrl = url
+  connectedAccessToken = token
 
   haConnectionState.value = 'connecting'
   console.log(`Connecting to Home Assistant: ${redactUrl(url)}`)

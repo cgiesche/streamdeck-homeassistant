@@ -48,6 +48,11 @@ export class Homeassistant {
           if (this._closed) return
           const reason = this._closeReason ?? 'socket closed'
           this._closeReason = null
+          // The library would reconnect on its own, first after 0 ms and again
+          // after 0 ms whenever the new socket drops right after auth_ok. That
+          // races the caller's backoff and can open hundreds of connections per
+          // second. This connection is done; onClose owns reconnecting.
+          this.close()
           onClose?.(reason)
         })
         conn.addEventListener(
