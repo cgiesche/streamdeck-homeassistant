@@ -10,6 +10,7 @@
         autocomplete="off"
         spellcheck="false"
         :class="{ 'has-value': !isOpen && modelValue }"
+        :title="!isOpen && selectedItem ? itemTitle(selectedItem) : null"
         @focus="onFocus"
         @input="filter = $event.target.value"
         @keydown="onKeydown"
@@ -24,6 +25,7 @@
         ✕
       </button>
     </div>
+    <div v-if="selectedIdHint" class="pi-entity-selected-id">{{ selectedIdHint }}</div>
 
     <div v-if="isOpen" class="pi-entity-dropdown">
       <div ref="listEl" class="pi-entity-list">
@@ -33,17 +35,20 @@
           :ref="(el) => (itemRefs[index] = el)"
           class="pi-entity-item"
           :class="{ selected: item.id === modelValue, focused: index === focusedIndex }"
+          :title="itemTitle(item)"
           @mousedown.prevent="select(item.id)"
           @mouseenter="focusedIndex = index"
         >
-          <span
-            v-if="item.group"
-            class="pi-entity-badge"
-            :style="{ background: groupColor(item.group) }"
-            >{{ item.group }}</span
-          >
           <span class="pi-entity-name">{{ item.label }}</span>
-          <span v-if="item.id !== item.label" class="pi-entity-id">{{ item.id }}</span>
+          <span v-if="item.group || item.id !== item.label" class="pi-entity-meta">
+            <span
+              v-if="item.group"
+              class="pi-entity-badge"
+              :style="{ background: groupColor(item.group) }"
+              >{{ item.group }}</span
+            >
+            <span v-if="item.id !== item.label" class="pi-entity-id">{{ item.id }}</span>
+          </span>
         </div>
       </div>
       <div class="pi-entity-count">{{ filteredItems.length }} of {{ items.length }}</div>
@@ -102,12 +107,28 @@ const inputDisplayValue = computed(() => {
   return filter.value
 })
 
+// Shown under the closed input so the user can tell apart entities that share a
+// friendly name (e.g. several "Badkamer Knop" events). Also covers a stored id
+// that is not (yet) in the item list.
+const selectedIdHint = computed(() => {
+  if (isOpen.value || !props.modelValue) return ''
+  if (selectedItem.value && selectedItem.value.id === selectedItem.value.label) return ''
+  return props.modelValue
+})
+
+function itemTitle(item) {
+  return item.id === item.label ? item.label : `${item.label} — ${item.id}`
+}
+
+// Every whitespace-separated word must occur in label or id, in any order, so
+// "badkamer knop 3" finds "AB Badkamer Knop" / event.badkamer_knop_3.
 const filteredItems = computed(() => {
-  if (!filter.value) return props.items
-  const lc = filter.value.toLowerCase()
-  return props.items.filter(
-    (i) => i.id.toLowerCase().includes(lc) || i.label.toLowerCase().includes(lc)
-  )
+  const tokens = filter.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return props.items
+  return props.items.filter((i) => {
+    const haystack = `${i.label} ${i.id}`.toLowerCase()
+    return tokens.every((t) => haystack.includes(t))
+  })
 })
 
 watch(filteredItems, () => {
