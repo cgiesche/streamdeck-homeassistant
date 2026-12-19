@@ -211,6 +211,21 @@
           </div>
         </div>
 
+        <!-- Camera picture refresh -->
+        <div v-if="showPictureRefreshInterval" class="mb-3">
+          <label class="pi-label">Camera picture refresh (seconds)</label>
+          <input
+            v-model.number="pictureRefreshIntervalSeconds"
+            type="number"
+            min="0"
+            step="1"
+            class="pi-input"
+          />
+          <span class="pi-hint">
+            How often a camera snapshot background is re-fetched. 0 disables refreshing.
+          </span>
+        </div>
+
         <!-- Button background -->
         <div class="mb-3">
           <label class="pi-label">Button background</label>
@@ -492,6 +507,7 @@ const enableServiceIndicator = ref(true)
 const iconSettings = ref('PREFER_PLUGIN')
 const iconLayout = ref('STANDARD')
 const labelFontSize = ref(DEFAULT_LABEL_FONT_SIZE)
+const pictureRefreshIntervalSeconds = ref(10)
 const backgroundMode = ref('NONE') // NONE | SOLID | GRADIENT
 const backgroundColor = ref('#000000')
 const backgroundColorEnd = ref('#000000')
@@ -559,6 +575,8 @@ onMounted(() => {
       iconSettings.value = settings['display']['iconSettings']
       iconLayout.value = settings['display']['iconLayout'] ?? 'STANDARD'
       labelFontSize.value = settings['display']['labelFontSize'] ?? DEFAULT_LABEL_FONT_SIZE
+      pictureRefreshIntervalSeconds.value =
+        settings['display']['pictureRefreshIntervalSeconds'] ?? 10
       const bgColor = settings['display']['backgroundColor'] ?? ''
       const bgColorEnd = settings['display']['backgroundColorEnd'] ?? ''
       if (bgColor && bgColorEnd) {
@@ -592,6 +610,15 @@ watch(haConnectionState, (state) => {
 
 const isHaSettingsComplete = computed(() => {
   return serverUrl.value && accessToken.value
+})
+
+// The refresh interval only applies to keys showing a volatile picture:
+// camera entities, or entities re-exporting a camera-proxy snapshot.
+const showPictureRefreshInterval = computed(() => {
+  if (!entity.value) return false
+  if (entity.value.startsWith('camera.')) return true
+  const currentEntityState = currentStates.value.find((state) => state.entityId === entity.value)
+  return currentEntityState?.entityPicture?.includes('/api/camera_proxy/') ?? false
 })
 
 const entityAttributes = computed(() => {
@@ -658,7 +685,8 @@ function connectHomeAssistant(url = serverUrl.value, token = accessToken.value) 
           currentStates.value = states.map((state) => {
             return {
               entityId: state.entity_id,
-              attributes: ObjectUtils.paths(state.attributes)
+              attributes: ObjectUtils.paths(state.attributes),
+              entityPicture: state.attributes.entity_picture
             }
           })
         })
@@ -769,6 +797,7 @@ function saveSettings() {
       iconSettings: iconSettings.value,
       iconLayout: iconLayout.value,
       labelFontSize: labelFontSize.value,
+      pictureRefreshIntervalSeconds: pictureRefreshIntervalSeconds.value,
       backgroundColor: bgColor,
       backgroundColorEnd: bgColorEnd,
       useCustomButtonLabels: useCustomButtonLabels.value,

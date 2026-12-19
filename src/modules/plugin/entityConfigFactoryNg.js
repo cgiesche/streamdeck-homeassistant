@@ -72,7 +72,14 @@ export class EntityConfigFactory {
   }
 
   static #TEMPLATED_PROPS = ['feedbackLayout', 'icon', 'color', 'backgroundColor', 'backgroundColorEnd']
-  static #DEFAULT_PROPS = ['icon', 'color', 'backgroundColor', 'backgroundColorEnd', 'labelTemplates']
+  static #DEFAULT_PROPS = [
+    'icon',
+    'color',
+    'backgroundColor',
+    'backgroundColorEnd',
+    'labelTemplates',
+    'backgroundOverlayOpacity'
+  ]
 
   getConfig(domain, stateObject, deviceClass) {
     const resolvers = []
@@ -84,6 +91,7 @@ export class EntityConfigFactory {
       renderingConfig[prop] = this.render(this.resolve(prop, resolvers), stateObject)
     }
     renderingConfig.labelTemplates = this.resolve('labelTemplates', resolvers)
+    renderingConfig.backgroundOverlayOpacity = this.resolve('backgroundOverlayOpacity', resolvers)
 
     const feedbackValueString = this.resolve('feedback', resolvers)
     renderingConfig.feedback = {}
