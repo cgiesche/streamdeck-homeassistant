@@ -23,16 +23,38 @@ const svgUtils = new SvgUtils()
 
 const imageCache = new LruCache(30)
 
-async function fetchEntityPictureAsDataUri(entityPictureUrl, serverUrl) {
+// Camera snapshots are served from a stable entity_picture URL whose
+// content changes constantly, so they must never be served from the cache:
+// caching by URL would freeze the first frame forever. Template entities
+// can re-export a camera snapshot as their own picture, so volatility is
+// a property of the picture URL, not just the camera domain.
+function isVolatilePicture(entityId, entityPicture) {
+  return (
+    entityId?.startsWith('camera.') || entityPicture?.includes('/api/camera_proxy/')
+  )
+}
+const DEFAULT_PICTURE_REFRESH_INTERVAL_S = 10
+const lastPictureRefreshByContext = new Map()
+// Contexts with a camera refresh render still in flight. A snapshot fetch
+// can take longer than the refresh interval; starting another refresh then
+// would bump the render generation and mark the in-flight render stale, so
+// it gets discarded before setImage — at a 1s interval with a >1s fetch,
+// every frame is discarded and the tile never updates. Skip ticks while a
+// refresh is in flight instead; the next tick after it lands starts fresh.
+const pictureRefreshInFlight = new Set()
+
+async function fetchEntityPictureAsDataUri(entityPictureUrl, serverUrl, { volatile = false } = {}) {
   const fullUrl = entityPictureUrl.startsWith('http')
     ? entityPictureUrl
     : serverUrl.replace(/\/$/, '') + entityPictureUrl
 
-  const cached = imageCache.get(fullUrl)
-  if (cached) return cached
+  if (!volatile) {
+    const cached = imageCache.get(fullUrl)
+    if (cached) return cached
+  }
 
   try {
-    const response = await fetch(fullUrl)
+    const response = await fetch(fullUrl, volatile ? { cache: 'no-store' } : undefined)
     if (!response.ok) return null
     const blob = await response.blob()
     const blobUrl = URL.createObjectURL(blob)
@@ -51,7 +73,7 @@ async function fetchEntityPictureAsDataUri(entityPictureUrl, serverUrl) {
         const h = img.height * scale
         ctx.drawImage(img, (WIDTH - w) / 2, (HEIGHT - h) / 2, w, h)
         const dataUri = canvas.toDataURL('image/jpeg', 0.2)
-        imageCache.set(fullUrl, dataUri)
+        if (!volatile) imageCache.set(fullUrl, dataUri)
         resolve(dataUri)
       }
       img.onerror = () => {
@@ -79,6 +101,8 @@ let subscriptionGeneration = 0
 // Tracks the latest render started per context so stale async renders
 // (slow entity picture fetch, SVG rasterization) never overwrite newer ones.
 const renderGeneration = new Map()
+// Last known state per visible context, for periodic camera re-renders.
+const lastStateByContext = new Map()
 // Last title sent per context (null = reset to user-defined title)
 const lastSentTitle = new Map()
 
@@ -155,6 +179,8 @@ onMounted(async () => {
       let context = message.context
       delete actionSettings.value[context]
       renderGeneration.delete(context)
+      pictureRefreshInFlight.delete(context)
+      lastStateByContext.delete(context)
       lastSentTitle.delete(context)
       resubscribeEntities()
     })
@@ -374,6 +400,34 @@ function showAlert() {
   Object.keys(actionSettings.value).forEach((key) => $SD.value.showAlert(key))
 }
 
+function refreshCameraContexts() {
+  const now = Date.now()
+  Object.entries(actionSettings.value).forEach(([context, settings]) => {
+    const entityId = settings.display?.entityId
+    const state = lastStateByContext.get(context)
+    if (!entityId || !state) return
+    if (!isVolatilePicture(entityId, state.attributes?.entity_picture)) return
+    const intervalS =
+      settings.display?.pictureRefreshIntervalSeconds ?? DEFAULT_PICTURE_REFRESH_INTERVAL_S
+    if (!(intervalS > 0)) return
+    if (pictureRefreshInFlight.has(context)) return
+    if (now - (lastPictureRefreshByContext.get(context) ?? 0) < intervalS * 1000) return
+    lastPictureRefreshByContext.set(context, now)
+    pictureRefreshInFlight.add(context)
+    const generation = (renderGeneration.get(context) ?? 0) + 1
+    renderGeneration.set(context, generation)
+    updateContextState(context, entityId.split('.')[0], state, generation)
+      .catch((e) => {
+        console.error(e)
+      })
+      .finally(() => {
+        pictureRefreshInFlight.delete(context)
+      })
+  })
+}
+
+setInterval(refreshCameraContexts, 1000)
+
 function entityStatesChanged(event) {
   event.forEach(updateState)
 }
@@ -406,6 +460,7 @@ function updateState(stateMessage) {
     enrichedState.attributes['last_changed'] = new Date(enrichedState.last_changed).toLocaleTimeString()
 
   changedContexts.forEach((context) => {
+    lastStateByContext.set(context, enrichedState)
     const generation = (renderGeneration.get(context) ?? 0) + 1
     renderGeneration.set(context, generation)
     updateContextState(context, domain, enrichedState, generation).catch((e) => {
@@ -467,10 +522,17 @@ async function updateContextState(currentContext, domain, stateObject, generatio
   }
 
   const entityPicture = stateObject.attributes?.entity_picture
+  if (
+    renderingConfig.backgroundOverlayOpacity === undefined &&
+    isVolatilePicture(stateObject.entity_id, entityPicture)
+  ) {
+    renderingConfig.backgroundOverlayOpacity = 0
+  }
   if (entityPicture && globalSettings.value?.serverUrl) {
     renderingConfig.backgroundImage = await fetchEntityPictureAsDataUri(
       entityPicture,
-      globalSettings.value.serverUrl
+      globalSettings.value.serverUrl,
+      { volatile: isVolatilePicture(stateObject.entity_id, entityPicture) }
     )
   }
   if (isStale()) return

@@ -59,6 +59,10 @@ _states:
     color: '#ffd484'
   # =========================================================
 
+camera:
+  icon: mdi:cctv
+  backgroundOverlayOpacity: 0
+
 switch:
   labelTemplates: []
   icon: mdi:toggle-switch-off
