@@ -34,7 +34,13 @@ function isVolatilePicture(entityId, entityPicture) {
   )
 }
 const DEFAULT_PICTURE_REFRESH_INTERVAL_S = 10
+// Slightly above Home Assistant's own 10s camera timeout, so a slow camera is
+// reported by the server while a dead connection still gets aborted here.
+const PICTURE_FETCH_TIMEOUT_MS = 15000
 const lastPictureRefreshByContext = new Map()
+// Last successfully fetched volatile picture per context ({ entityId, dataUri }),
+// shown when a later fetch fails so the key does not flicker.
+const lastPictureByContext = new Map()
 // Contexts with a camera refresh render still in flight. A snapshot fetch
 // can take longer than the refresh interval; starting another refresh then
 // would bump the render generation and mark the in-flight render stale, so
@@ -53,8 +59,14 @@ async function fetchEntityPictureAsDataUri(entityPictureUrl, serverUrl, { volati
     if (cached) return cached
   }
 
+  // AbortSignal.timeout() is not available in older Stream Deck runtimes.
+  const abortController = new AbortController()
+  const timeout = setTimeout(() => abortController.abort(), PICTURE_FETCH_TIMEOUT_MS)
   try {
-    const response = await fetch(fullUrl, volatile ? { cache: 'no-store' } : undefined)
+    const response = await fetch(fullUrl, {
+      signal: abortController.signal,
+      ...(volatile ? { cache: 'no-store' } : {})
+    })
     if (!response.ok) return null
     const blob = await response.blob()
     const blobUrl = URL.createObjectURL(blob)
@@ -84,6 +96,8 @@ async function fetchEntityPictureAsDataUri(entityPictureUrl, serverUrl, { volati
     })
   } catch {
     return null
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
@@ -180,6 +194,8 @@ onMounted(async () => {
       delete actionSettings.value[context]
       renderGeneration.delete(context)
       pictureRefreshInFlight.delete(context)
+      lastPictureRefreshByContext.delete(context)
+      lastPictureByContext.delete(context)
       lastStateByContext.delete(context)
       lastSentTitle.delete(context)
       resubscribeEntities()
@@ -405,7 +421,7 @@ function refreshCameraContexts() {
   Object.entries(actionSettings.value).forEach(([context, settings]) => {
     const entityId = settings.display?.entityId
     const state = lastStateByContext.get(context)
-    if (!entityId || !state) return
+    if (!entityId || !state || !rendersImage(settings)) return
     if (!isVolatilePicture(entityId, state.attributes?.entity_picture)) return
     const intervalS =
       settings.display?.pictureRefreshIntervalSeconds ?? DEFAULT_PICTURE_REFRESH_INTERVAL_S
@@ -461,6 +477,8 @@ function updateState(stateMessage) {
 
   changedContexts.forEach((context) => {
     lastStateByContext.set(context, enrichedState)
+    // This render fetches the picture as well, so the refresh interval restarts.
+    lastPictureRefreshByContext.set(context, Date.now())
     const generation = (renderGeneration.get(context) ?? 0) + 1
     renderGeneration.set(context, generation)
     updateContextState(context, domain, enrichedState, generation).catch((e) => {
@@ -473,6 +491,11 @@ function updateState(stateMessage) {
 
 function isEncoder(contextSettings) {
   return contextSettings.controllerType === 'Encoder'
+}
+
+// State-image keys show the user's own artwork instead of a rendered image.
+function rendersImage(contextSettings) {
+  return isEncoder(contextSettings) || !contextSettings.display.useStateImagesForOnOffStates
 }
 
 async function updateContextState(currentContext, domain, stateObject, generation) {
@@ -515,27 +538,37 @@ async function updateContextState(currentContext, domain, stateObject, generatio
         : entityConfigFactory.colors.neutral
   }
 
-  // State-image keys never render the icon, so skip the lookup for them
-  if (isEncoder(contextSettings) || !contextSettings.display.useStateImagesForOnOffStates) {
+  // State-image keys never render the icon or picture, so skip the lookups for them
+  if (rendersImage(contextSettings)) {
     await applyCustomIcon(renderingConfig, customIconResolver)
     if (isStale()) return
   }
 
   const entityPicture = stateObject.attributes?.entity_picture
-  if (
-    renderingConfig.backgroundOverlayOpacity === undefined &&
-    isVolatilePicture(stateObject.entity_id, entityPicture)
-  ) {
+  const volatile = isVolatilePicture(stateObject.entity_id, entityPicture)
+  if (renderingConfig.backgroundOverlayOpacity === undefined && volatile) {
     renderingConfig.backgroundOverlayOpacity = 0
   }
-  if (entityPicture && globalSettings.value?.serverUrl) {
+  if (entityPicture && globalSettings.value?.serverUrl && rendersImage(contextSettings)) {
     renderingConfig.backgroundImage = await fetchEntityPictureAsDataUri(
       entityPicture,
       globalSettings.value.serverUrl,
-      { volatile: isVolatilePicture(stateObject.entity_id, entityPicture) }
+      { volatile }
     )
+    if (isStale()) return
+    if (volatile) {
+      const entityId = stateObject.entity_id
+      const lastPicture = lastPictureByContext.get(currentContext)
+      if (renderingConfig.backgroundImage) {
+        lastPictureByContext.set(currentContext, {
+          entityId,
+          dataUri: renderingConfig.backgroundImage
+        })
+      } else if (lastPicture?.entityId === entityId) {
+        renderingConfig.backgroundImage = lastPicture.dataUri
+      }
+    }
   }
-  if (isStale()) return
 
   if (isEncoder(contextSettings)) {
     if (!renderingConfig.feedbackLayout) {

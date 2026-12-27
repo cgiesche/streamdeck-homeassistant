@@ -113,7 +113,8 @@ export class EntityConfigFactory {
     const defaultConfig = {}
     for (const prop of EntityConfigFactory.#DEFAULT_PROPS) {
       const value = config[`_${prop}`]
-      if (value) defaultConfig[prop] = value
+      // 0 is a valid backgroundOverlayOpacity, so only skip missing/empty values
+      if (value || value === 0) defaultConfig[prop] = value
     }
     resolvers.push(defaultConfig)
 

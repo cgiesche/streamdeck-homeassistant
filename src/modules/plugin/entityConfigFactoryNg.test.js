@@ -32,6 +32,21 @@ describe('EntityConfigFactory templating', () => {
     expect(config.icon).toBe('mdi:lightbulb')
   })
 
+  it.each([0, 0.3])('applies a global background overlay opacity of %s', async (opacity) => {
+    const factory = await factoryWith({ ...theme, _backgroundOverlayOpacity: opacity })
+    const config = factory.determineConfig('light', stateOf('on'), {})
+    expect(config.backgroundOverlayOpacity).toBe(opacity)
+  })
+
+  it('prefers the domain overlay opacity over the global one', async () => {
+    const factory = await factoryWith({
+      _backgroundOverlayOpacity: 0.3,
+      light: { backgroundOverlayOpacity: 0 }
+    })
+    const config = factory.determineConfig('light', stateOf('on'), {})
+    expect(config.backgroundOverlayOpacity).toBe(0)
+  })
+
   it('resolves loaded with the remote config applied', async () => {
     const factory = await factoryWith(theme)
     expect(factory.displayConfiguration).toBe(theme)
