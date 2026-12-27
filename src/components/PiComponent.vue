@@ -414,6 +414,21 @@
           Aggregates ticks for this duration before firing the service call. Zero = one call per
           tick.
         </div>
+
+        <PiToggleRow id="chkOptimisticUpdate" v-model="optimisticUpdate" label="Optimistic update" />
+        <div class="pi-hint mb-2">
+          Shows the new value on the dial immediately while turning, without waiting for Home
+          Assistant to confirm it.
+        </div>
+        <div
+          v-if="optimisticUpdate && !isRotationPredictable"
+          class="pi-hint mb-2"
+          style="color: var(--pi-warning)"
+        >
+          ⚠ Has no effect with this configuration. The rotation must target the entity shown on the
+          dial, and its service data must set light brightness, cover position or media player volume.
+          Values calculated by Home Assistant cannot be shown in advance.
+        </div>
       </div>
 
       <!-- ── Save button ───────────────────────────────────────────────────── -->
@@ -458,6 +473,7 @@ import PiToggleRow from '@/components/ui/PiToggleRow.vue'
 import axios from 'axios'
 import { getLogEntries } from '@/modules/common/debugLog'
 import { isTelemetryEnabled } from '@/modules/plugin/telemetry'
+import { predictRotation } from '@/modules/plugin/optimisticDials'
 
 const globalSettingsExpanded = ref(true)
 const activeTab = ref('appearance')
@@ -482,6 +498,7 @@ const serviceRotation = ref({})
 
 const rotationTickMultiplier = ref(1)
 const rotationTickBucketSizeMs = ref(300)
+const optimisticUpdate = ref(false)
 
 const useCustomTitle = ref(false)
 const buttonTitle = ref('{{friendly_name}}')
@@ -581,6 +598,7 @@ onMounted(() => {
       serviceRotation.value = settings['button']['serviceRotation']
       rotationTickMultiplier.value = settings['rotationTickMultiplier'] || 1
       rotationTickBucketSizeMs.value = settings['rotationTickBucketSizeMs'] ?? 300
+      optimisticUpdate.value = settings['optimisticUpdate'] === true
     })
   }
 })
@@ -589,6 +607,10 @@ watch(haConnectionState, (state) => {
   if (state === 'connected') globalSettingsExpanded.value = false
   if (state === 'disconnected') globalSettingsExpanded.value = true
 })
+
+const isRotationPredictable = computed(
+  () => predictRotation(serviceRotation.value, entity.value) !== null
+)
 
 const isHaSettingsComplete = computed(() => {
   return serverUrl.value && accessToken.value
@@ -784,7 +806,8 @@ function saveSettings() {
     },
 
     rotationTickMultiplier: rotationTickMultiplier.value,
-    rotationTickBucketSizeMs: rotationTickBucketSizeMs.value
+    rotationTickBucketSizeMs: rotationTickBucketSizeMs.value,
+    optimisticUpdate: optimisticUpdate.value
   }
 
   $SD.saveSettings(settings)

@@ -304,6 +304,8 @@ Example — set a light's brightness from the dial position:
 
 **Tick bucket size** — aggregates ticks for the specified duration (ms, default 300) before firing a single service call. Useful for avoiding too many rapid calls when spinning the dial quickly.
 
+**Optimistic update** — shows the new value on the dial immediately while turning, without waiting for Home Assistant to confirm it (off by default). If it is not confirmed within 5 seconds, the dial returns to the reported value. Works for light brightness, cover position, and media player volume when the rotation targets the displayed entity, but not for values calculated by Home Assistant (`{% raw %}`). With the built-in theme, covers and media players show the percentage only until it is confirmed. If `rotationPercent` or `rotationAbsolute` is used directly, without further calculation, the dial also continues from the entity's current value.
+
 ## Special Services
 
 ### `streamdeck.open_url`
