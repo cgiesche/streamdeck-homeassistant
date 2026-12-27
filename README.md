@@ -192,7 +192,11 @@ Without an icon, the full button is used for up to 4 label lines.
 | **Solid** | A single color. |
 | **Gradient** | A radial gradient from the *Center* color to the *Edge* color. |
 
-If the entity has an `entity_picture` attribute (e.g. album art of a media player), the picture is used as the background, darkened slightly so icon and labels stay readable.
+If the entity has an `entity_picture` attribute (e.g. album art of a media player), the picture is used as the background, darkened slightly so icon and labels stay readable. Camera snapshots are not darkened by default. The theme can change this with `backgroundOverlayOpacity`.
+
+#### Camera Picture Refresh
+
+Shown for cameras and for entities that use a camera snapshot as their `entity_picture`. Sets how often the snapshot is re-fetched, in seconds (default: 10). `0` disables periodic refreshing. If a fetch fails, the last snapshot stays on the button.
 
 #### Visual Service Indicators *(keys only)*
 
@@ -330,8 +334,8 @@ To use your own theme, paste a URL into the **Custom theme URL** field in Global
 
 The [default-display-config.yml](https://raw.githubusercontent.com/cgiesche/streamdeck-homeassistant/legacy-3.5.x/public/config/default-display-config.yml) is a good starting point; the comment at its top documents the format. It supports:
 
-- Global defaults (`_color`, `_labelTemplates`) and per-state defaults (`_states`, e.g. `unavailable`)
-- Per-domain `icon`, `color`, `backgroundColor`, `backgroundColorEnd` (radial gradient), and `labelTemplates`
+- Global defaults (`_color`, `_labelTemplates`, `_backgroundOverlayOpacity`) and per-state defaults (`_states`, e.g. `unavailable`)
+- Per-domain `icon`, `color`, `backgroundColor`, `backgroundColorEnd` (radial gradient), `backgroundOverlayOpacity` (dimming of entity pictures, `0` to `1`), and `labelTemplates`
 - Per-domain-class overrides (e.g. `binary_sensor` → `plug`)
 - Per-state overrides (e.g. `light` → `on`)
 - Nunjucks templates in `color`, `icon`, and `labelTemplates` fields

@@ -8,6 +8,11 @@
     "^_color$": {
       "type": "string"
     },
+    "^_backgroundOverlayOpacity$": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "^_labelTemplates$": {
       "type": "array",
       "items": {
@@ -25,6 +30,11 @@
         },
         "color": {
           "type": "string"
+        },
+        "backgroundOverlayOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         },
         "labelTemplates": {
           "type": "array",
@@ -44,6 +54,7 @@
       "optional": [
         "icon",
         "color",
+        "backgroundOverlayOpacity",
         "labelTemplates",
         "states",
         "classes"
@@ -64,6 +75,11 @@
             "color": {
               "type": "string"
             },
+            "backgroundOverlayOpacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
             "labelTemplates": {
               "type": "array",
               "items": {
@@ -79,6 +95,7 @@
           "optional": [
             "icon",
             "color",
+            "backgroundOverlayOpacity",
             "labelTemplates",
             "states"
           ]

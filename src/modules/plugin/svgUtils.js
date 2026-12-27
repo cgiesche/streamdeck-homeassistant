@@ -24,7 +24,8 @@ export class SvgUtils {
       renderingConfig.backgroundImage ?? null,
       renderingConfig.labelFontSize ?? 48,
       renderingConfig.backgroundColor ?? null,
-      renderingConfig.backgroundColorEnd ?? null
+      renderingConfig.backgroundColorEnd ?? null,
+      renderingConfig.backgroundOverlayOpacity ?? BG_OVERLAY_OPACITY
     )
   }
 
@@ -43,7 +44,8 @@ export class SvgUtils {
     backgroundImage = null,
     fontSize = 48,
     backgroundColor = null,
-    backgroundColorEnd = null
+    backgroundColorEnd = null,
+    backgroundOverlayOpacity = BG_OVERLAY_OPACITY
   ) {
     let defsSvg = ''
     let bgColorSvg = ''
@@ -60,7 +62,7 @@ export class SvgUtils {
 
     const backgroundSvg = backgroundImage
       ? `<image href="${backgroundImage}" x="0" y="0" width="${WIDTH}" height="${HEIGHT}" preserveAspectRatio="xMidYMid slice"/>` +
-        `<rect x="0" y="0" width="${WIDTH}" height="${HEIGHT}" fill="rgba(0,0,0,${BG_OVERLAY_OPACITY})"/>`
+        `<rect x="0" y="0" width="${WIDTH}" height="${HEIGHT}" fill="rgba(0,0,0,${backgroundOverlayOpacity})"/>`
       : ''
 
     const iconPath = customIcon ? null : this.#getIconPath(mdiIconName)

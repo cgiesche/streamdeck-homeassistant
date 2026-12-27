@@ -8,6 +8,7 @@
 #  color: #FFFFFF
 #  backgroundColor: #1a2b3c       # solid button background
 #  backgroundColorEnd: #000000    # optional; if set -> radial gradient (center -> edge)
+#  backgroundOverlayOpacity: 0.55 # dimming of entity pictures, 0 (none) to 1 (black)
 #  labelTemplates:
 #    -
 #    -
@@ -58,6 +59,10 @@ _states:
   active:
     color: '#ffd484'
   # =========================================================
+
+camera:
+  icon: mdi:cctv
+  backgroundOverlayOpacity: 0
 
 switch:
   labelTemplates: []
