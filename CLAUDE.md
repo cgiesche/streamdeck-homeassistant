@@ -8,10 +8,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Install dependencies
 npm install
 
-# Build for production (outputs to de.perdoctus.streamdeck.homeassistant.sdPlugin/)
+# Build for production (outputs to build/de.perdoctus.streamdeck.homeassistant.sdPlugin/)
 npm run build
 
-# Build in watch mode with sourcemaps (for development)
+# Development build with inline sourcemaps, unminified
 npm run build-dev
 
 # Lint and auto-fix
@@ -23,11 +23,15 @@ npm run format
 # Validate the plugin
 npm run validate
 
-# Bundle the plugin into a distributable .sdPlugin file
+# Bundle the plugin into a distributable .streamDeckPlugin file
 npm run bundle
-```
 
-There are no automated tests in this project.
+# Run unit tests (vitest, *.test.js next to the modules)
+npm test
+
+# Build the standalone display-config (theme) editor into build/config-editor
+npm run build-editor
+```
 
 ## Architecture
 
@@ -65,9 +69,9 @@ StreamDeck App <--WS--> StreamDeck class (streamdeck.js)
 
 - **`src/modules/plugin/entityConfigFactoryNg.js`**: Determines the icon, color, and label templates for an entity based on its domain, device class, and current state. Reads from a YAML display configuration (theme) file that can be customized by the user.
 
-- **`src/modules/plugin/svgUtils.js`**: Renders the 288x288px SVG button images using SnapSVG and MDI icons (`@mdi/js`).
+- **`src/modules/plugin/svgUtils.js`**: Renders the 288x288px SVG button images as plain SVG strings using MDI icons (`@mdi/js`), Hue icons, and Home Assistant custom icons (`customIconResolver.js`).
 
-- **`src/modules/common/settings.js`**: Handles versioned settings migration (v1 through v5). Always call `Settings.parse()` before using stored settings to ensure they are migrated to the current format.
+- **`src/modules/common/settings.js`**: Handles versioned settings migration (v1 through v8). Always call `Settings.parse()` before using stored settings to ensure they are migrated to the current format.
 
 ### Display Configuration System
 
@@ -75,17 +79,20 @@ The visual appearance of buttons is driven by YAML configuration files (`public/
 
 ### Build Output
 
-Vite builds directly into `de.perdoctus.streamdeck.homeassistant.sdPlugin/`, which is the installed plugin directory. The `build-dev` watch mode combined with `RestartStreamDeck.js` (a custom Vite plugin) automatically restarts the Stream Deck app after each build.
+Vite builds into `build/de.perdoctus.streamdeck.homeassistant.sdPlugin/`. In non-production modes (e.g. `build-dev`), the custom Vite plugin `src/vite/RestartStreamDeck.js` restarts the Stream Deck app after the build.
 
-### Settings Structure (v5)
+### Settings Structure (v8)
 
 ```js
 {
-  version: 5,
+  version: 8,
   controllerType: 'Keypad' | 'Encoder',
   display: {
     entityId, useCustomTitle, buttonTitle,
     enableServiceIndicator, iconSettings, // 'PREFER_PLUGIN' | 'PREFER_HA' | 'HIDE'
+    iconLayout,                           // 'STANDARD' | 'BOTTOM' | 'FULL'
+    labelFontSize,
+    backgroundColor, backgroundColorEnd,  // '' = theme; both set = radial gradient
     useCustomButtonLabels, buttonLabels,
     useStateImagesForOnOffStates
   },
