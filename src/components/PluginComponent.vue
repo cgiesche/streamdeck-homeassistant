@@ -11,6 +11,7 @@ import { EntityConfigFactory } from '@/modules/plugin/entityConfigFactoryNg'
 import { SvgUtils, WIDTH, HEIGHT } from '@/modules/plugin/svgUtils'
 import { CustomIconResolver, applyCustomIcon } from '@/modules/plugin/customIconResolver'
 import { fetchRemoteYaml } from '@/modules/common/remoteConfig'
+import { OptimisticDials } from '@/modules/plugin/optimisticDials'
 import { Telemetry } from '@/modules/plugin/telemetry'
 import nunjucksEnv from '../modules/common/nunjucksEnv.js'
 import { onMounted, ref, shallowRef } from 'vue'
@@ -87,6 +88,9 @@ const activeStates = ref(defaultActiveStates)
 const rotationTimeout = {}
 const rotationAmount = {}
 const rotationPercent = {}
+const optimisticDials = new OptimisticDials((context, stateObject) =>
+  renderState(context, stateObject.entity_id.split('.')[0], stateObject)
+)
 
 onMounted(async () => {
   window.connectElgatoStreamDeckSocket = (inPort, inPluginUUID, inRegisterEvent, inInfo) => {
@@ -156,6 +160,7 @@ onMounted(async () => {
       delete actionSettings.value[context]
       renderGeneration.delete(context)
       lastSentTitle.delete(context)
+      optimisticDials.settle(context)
       resubscribeEntities()
     })
 
@@ -174,14 +179,19 @@ onMounted(async () => {
         rotationPercent[context] = 100
       }
 
+      const optimisticFeedback = optimisticDials.rotate(context, settings, rotationVariables(context))
+      if (optimisticFeedback) $SD.value.setFeedback(context, optimisticFeedback)
+
       if (rotationTimeout[context]) return
 
       let serviceCall = () => {
-        callService(context, settings.button.serviceRotation, 'rotate', {
-          ticks: rotationAmount[context],
-          rotationPercent: rotationPercent[context],
-          rotationAbsolute: 2.55 * rotationPercent[context]
-        })
+        optimisticDials.sent(context)
+        callService(
+          context,
+          settings.button.serviceRotation,
+          'rotate',
+          rotationVariables(context)
+        )
         rotationAmount[context] = 0
         rotationTimeout[context] = null
       }
@@ -236,6 +246,14 @@ onMounted(async () => {
 
   await fetchActiveStates()
 })
+
+function rotationVariables(context) {
+  return {
+    ticks: rotationAmount[context],
+    rotationPercent: rotationPercent[context],
+    rotationAbsolute: 2.55 * rotationPercent[context]
+  }
+}
 
 async function fetchActiveStates() {
   try {
@@ -405,14 +423,16 @@ function updateState(stateMessage) {
   if (enrichedState.last_changed != null)
     enrichedState.attributes['last_changed'] = new Date(enrichedState.last_changed).toLocaleTimeString()
 
-  changedContexts.forEach((context) => {
-    const generation = (renderGeneration.get(context) ?? 0) + 1
-    renderGeneration.set(context, generation)
-    updateContextState(context, domain, enrichedState, generation).catch((e) => {
-      console.error(e)
-      $SD.value.setImage(context, null)
-      $SD.value.showAlert(context)
-    })
+  changedContexts.forEach((context) => renderState(context, domain, enrichedState))
+}
+
+function renderState(context, domain, stateObject) {
+  const generation = (renderGeneration.get(context) ?? 0) + 1
+  renderGeneration.set(context, generation)
+  updateContextState(context, domain, stateObject, generation).catch((e) => {
+    console.error(e)
+    $SD.value.setImage(context, null)
+    $SD.value.showAlert(context)
   })
 }
 
@@ -439,6 +459,13 @@ async function updateContextState(currentContext, domain, stateObject, generatio
   if (renderingConfig.rotationPercent !== undefined) {
     rotationPercent[currentContext] = renderingConfig.rotationPercent
   }
+  const dialPercent = optimisticDials.report(
+    currentContext,
+    contextSettings,
+    stateObject,
+    renderingConfig.feedback?.indicator !== undefined
+  )
+  if (dialPercent !== null) rotationPercent[currentContext] = dialPercent
 
   if (contextSettings.display.useCustomTitle) {
     let state = stateObject.state
@@ -498,6 +525,7 @@ async function updateContextState(currentContext, domain, stateObject, generatio
       !renderingConfig.backgroundColor && !renderingConfig.backgroundImage
     )
     if (isStale()) return
+    Object.assign(renderingConfig.feedback, optimisticDials.feedback(currentContext))
     $SD.value.setFeedback(currentContext, renderingConfig.feedback)
   } else if (contextSettings.display.useStateImagesForOnOffStates) {
     applyTitle(currentContext, renderingConfig.customTitle)
@@ -573,6 +601,7 @@ function buttonLongPress(context) {
 
 function callService(context, serviceToCall, trigger, serviceDataAttributes = {}) {
   if (!serviceToCall['serviceId']) return
+  if (trigger !== 'rotate') optimisticDials.release(context)
   telemetry.trackAction(trigger, serviceToCall.serviceId)
 
   try {
@@ -602,6 +631,8 @@ function callService(context, serviceToCall, trigger, serviceDataAttributes = {}
         .catch((e) => {
           console.error(e)
           $SD.value.showAlert(context)
+          // Newer ticks are still to be sent, or another action failed: keep the value.
+          if (trigger === 'rotate' && !rotationTimeout[context]) optimisticDials.revert(context)
         })
     }
   } catch (e) {

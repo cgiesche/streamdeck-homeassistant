@@ -76,7 +76,7 @@ light:
     {% set brightness = attributes.brightness | default(defaultBrightness, true) %}
     {
       "indicator": {{ brightness / 255 * 100 }},
-      "value": "{{ (brightness / 255 * 100) | int }}%"
+      "value": "{{ (brightness / 255 * 100) | round | int }}%"
     }
   states:
     unavailable:
