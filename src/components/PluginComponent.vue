@@ -169,7 +169,7 @@ onMounted(async () => {
       let settings = actionSettings.value[context]
       if (!settings) return
       let scaledTicks = message.payload.ticks * (settings.rotationTickMultiplier || 1)
-      let tickBucketSizeMs = settings.rotationTickBucketSizeMs || 300
+      let tickBucketSizeMs = settings.rotationTickBucketSizeMs ?? 300
 
       rotationAmount[context] += scaledTicks
       rotationPercent[context] += scaledTicks
