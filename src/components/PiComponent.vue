@@ -211,6 +211,21 @@
           </div>
         </div>
 
+        <!-- Icon color -->
+        <div v-if="iconSettings !== 'HIDE'" class="mb-3">
+          <label class="pi-label" for="iconColor">Icon color</label>
+          <input
+            id="iconColor"
+            v-model="iconColor"
+            class="pi-input"
+            placeholder="Default color"
+            type="text"
+          />
+          <div class="pi-hint mt-1">
+            A CSS color or a template, e.g. <span v-pre>hsl({{ hs_color[0] }}, 100%, 50%)</span>
+          </div>
+        </div>
+
         <!-- Button background -->
         <div class="mb-3">
           <label class="pi-label">Button background</label>
@@ -492,6 +507,7 @@ const enableServiceIndicator = ref(true)
 const iconSettings = ref('PREFER_PLUGIN')
 const iconLayout = ref('STANDARD')
 const labelFontSize = ref(DEFAULT_LABEL_FONT_SIZE)
+const iconColor = ref('')
 const backgroundMode = ref('NONE') // NONE | SOLID | GRADIENT
 const backgroundColor = ref('#000000')
 const backgroundColorEnd = ref('#000000')
@@ -559,6 +575,7 @@ onMounted(() => {
       iconSettings.value = settings['display']['iconSettings']
       iconLayout.value = settings['display']['iconLayout'] ?? 'STANDARD'
       labelFontSize.value = settings['display']['labelFontSize'] ?? DEFAULT_LABEL_FONT_SIZE
+      iconColor.value = settings['display']['iconColor'] ?? ''
       const bgColor = settings['display']['backgroundColor'] ?? ''
       const bgColorEnd = settings['display']['backgroundColorEnd'] ?? ''
       if (bgColor && bgColorEnd) {
@@ -769,6 +786,7 @@ function saveSettings() {
       iconSettings: iconSettings.value,
       iconLayout: iconLayout.value,
       labelFontSize: labelFontSize.value,
+      iconColor: iconColor.value.trim(),
       backgroundColor: bgColor,
       backgroundColorEnd: bgColorEnd,
       useCustomButtonLabels: useCustomButtonLabels.value,
