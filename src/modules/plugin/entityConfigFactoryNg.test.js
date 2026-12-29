@@ -40,8 +40,10 @@ describe('EntityConfigFactory icon color', () => {
 
   it('keeps the default color when the template renders empty', async () => {
     const factory = await factoryWith(theme)
-    const iconColor = "{% if state == 'off' %}#000{% endif %}"
-    expect(factory.determineConfig('light', light, { iconColor }).color).toBe('#ff0000')
+    const iconColor = '{% if hs_color %}hsl({{ hs_color[0] }}, 100%, 50%){% endif %}'
+    const off = { ...light, state: 'off', attributes: { hs_color: null } }
+    expect(factory.determineConfig('light', light, { iconColor }).color).toBe('hsl(120, 100%, 50%)')
+    expect(factory.determineConfig('light', off, { iconColor }).color).toBe('')
   })
 })
 

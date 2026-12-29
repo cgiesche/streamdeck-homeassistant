@@ -188,10 +188,10 @@ Without an icon, the full button is used for up to 4 label lines.
 
 Overrides the icon color for this button. Enter a CSS color or a [Nunjucks template](https://mozilla.github.io/nunjucks/templating.html) that renders one, using the same variables as Custom Title. If it is empty or renders empty, the default color is used.
 
-For example, this shows a light's hue at full saturation:
+For example, this shows a light's hue at full saturation, or the default color when the light is off:
 
 ```
-hsl({{ hs_color[0] }}, 100%, 50%)
+{% if hs_color %}hsl({{ hs_color[0] }}, 100%, 50%){% endif %}
 ```
 
 #### Button Background

@@ -222,7 +222,7 @@
             type="text"
           />
           <div class="pi-hint mt-1">
-            A CSS color or a template, e.g. <span v-pre>hsl({{ hs_color[0] }}, 100%, 50%)</span>
+            A CSS color such as #ff0000, or a template that renders one.
           </div>
         </div>
 
