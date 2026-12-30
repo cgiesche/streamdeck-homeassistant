@@ -81,6 +81,8 @@ let subscriptionGeneration = 0
 const renderGeneration = new Map()
 // Last title sent per context (null = reset to user-defined title)
 const lastSentTitle = new Map()
+// Last feedback layout sent per context
+const lastSentLayout = new Map()
 
 const activeStates = ref(defaultActiveStates)
 
@@ -156,6 +158,7 @@ onMounted(async () => {
       delete actionSettings.value[context]
       renderGeneration.delete(context)
       lastSentTitle.delete(context)
+      lastSentLayout.delete(context)
       resubscribeEntities()
     })
 
@@ -479,7 +482,11 @@ async function updateContextState(currentContext, domain, stateObject, generatio
     if (!renderingConfig.feedbackLayout) {
       renderingConfig.feedbackLayout = '$A1'
     }
-    $SD.value.setFeedbackLayout(currentContext, { layout: renderingConfig.feedbackLayout })
+    // Only set layout when it actually changes
+    if (lastSentLayout.get(currentContext) !== renderingConfig.feedbackLayout) {
+      lastSentLayout.set(currentContext, renderingConfig.feedbackLayout)
+      $SD.value.setFeedbackLayout(currentContext, { layout: renderingConfig.feedbackLayout })
+    }
 
     if (!renderingConfig.feedback) {
       renderingConfig.feedback = {}
