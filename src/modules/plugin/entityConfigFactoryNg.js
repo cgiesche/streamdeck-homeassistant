@@ -62,6 +62,14 @@ export class EntityConfigFactory {
       renderingConfig.color = this.rgbToHex(rgbColor[0], rgbColor[1], rgbColor[2])
     }
 
+    if (displaySettings.iconColor) {
+      // Same variables as the custom title; an empty result keeps the default color
+      const iconColor = nunjucksEnv
+        .renderString(displaySettings.iconColor, { ...attributes, state: stateObject.state })
+        .trim()
+      if (iconColor) renderingConfig.color = iconColor
+    }
+
     renderingConfig.iconLayout = displaySettings.iconLayout ?? 'STANDARD'
 
     if (displaySettings.backgroundColor) {

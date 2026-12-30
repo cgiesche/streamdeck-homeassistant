@@ -92,6 +92,7 @@ Vite builds into `build/de.perdoctus.streamdeck.homeassistant.sdPlugin/`. In non
     enableServiceIndicator, iconSettings, // 'PREFER_PLUGIN' | 'PREFER_HA' | 'HIDE'
     iconLayout,                           // 'STANDARD' | 'BOTTOM' | 'FULL'
     labelFontSize,
+    iconColor,                            // '' = default; color or template
     backgroundColor, backgroundColorEnd,  // '' = theme; both set = radial gradient
     useCustomButtonLabels, buttonLabels,
     useStateImagesForOnOffStates
